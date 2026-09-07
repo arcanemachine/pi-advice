@@ -330,6 +330,45 @@ describe("manual /advise", () => {
     );
   });
 
+  it("stops after advice when --stop is supplied", async () => {
+    const harness = setup();
+    await harness.controller.handleAdvise("--tools --stop inspect src");
+    await harness.deliverNext();
+    await harness.runTurn({ stopReason: "stop", text: "realization" });
+
+    expect(harness.sent).toHaveLength(1);
+    expect(harness.setModelCalls).toEqual([ADVISOR, ADVISEE]);
+    expect(harness.phase()).toBe("idle");
+    expect(harness.controller.hasCycle()).toBe(false);
+    expect(harness.live.model).toBe(ADVISEE);
+    expect(harness.workingMessages).toEqual([
+      ADVISOR_WORKING_MESSAGE,
+      undefined,
+    ]);
+  });
+
+  it("keeps a stop schedule enabled for later intervals", async () => {
+    const harness = setup();
+    harness.idle = false;
+    harness.controller.handleAdviseEvery("1 --stop");
+    expect(harness.controller.currentSchedule()).toMatchObject({
+      every: 1,
+      stop: true,
+    });
+
+    await harness.runTurn({ stopReason: "stop", text: "work" });
+    await harness.deliverNext();
+    await harness.runTurn({ stopReason: "stop", text: "advice" });
+
+    expect(harness.sent).toHaveLength(1);
+    expect(harness.phase()).toBe("idle");
+    expect(harness.controller.currentSchedule()).toMatchObject({
+      every: 1,
+      stop: true,
+      count: 0,
+    });
+  });
+
   it("rejects overlap", async () => {
     const harness = setup();
     await harness.controller.handleAdvise("");
@@ -704,10 +743,11 @@ describe("automatic /advise-every cadence", () => {
     harness.idle = false;
     harness.controller.handleAdviseEvery("3");
     await harness.runTurn({ stopReason: "stop" });
-    harness.controller.handleAdviseEvery("5 --tools focus on risks");
+    harness.controller.handleAdviseEvery("5 --tools --stop focus on risks");
     expect(harness.controller.currentSchedule()).toMatchObject({
       every: 5,
       tools: true,
+      stop: true,
       context: "focus on risks",
       count: 0,
     });

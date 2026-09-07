@@ -13,8 +13,11 @@ export interface CommandCompletion {
   description?: string;
 }
 
-/** Marker option enabling the active tool set for a cycle. */
+/** Options that change how a cycle runs. Options must precede free-form context. */
 const TOOLS_OPTION = "--tools";
+const STOP_OPTION = "--stop";
+const CYCLE_OPTIONS = [TOOLS_OPTION, STOP_OPTION] as const;
+type CycleOption = (typeof CYCLE_OPTIONS)[number];
 
 /** Representative forms shown for malformed `/advise-every` input. */
 export const ADVISE_EVERY_USAGE = [
@@ -22,7 +25,8 @@ export const ADVISE_EVERY_USAGE = [
   "  /advise-every 50",
   "  /advise-every 50 focus on correctness and overlooked risks",
   "  /advise-every 50 --tools",
-  "  /advise-every 50 --tools inspect the relevant implementation first",
+  "  /advise-every 50 --stop",
+  "  /advise-every 50 --tools --stop inspect the relevant implementation first",
   "  /advise-every off",
 ].join("\n");
 
@@ -32,12 +36,14 @@ export const ADVISE_USAGE = [
   "  /advise",
   "  /advise focus on whether the current approach matches the plan",
   "  /advise --tools",
-  "  /advise --tools inspect the relevant implementation before reconsidering",
+  "  /advise --stop",
+  "  /advise --tools --stop inspect the relevant implementation before reconsidering",
 ].join("\n");
 
 export interface AdviseCommand {
   kind: "advise";
   tools: boolean;
+  stop: boolean;
   context: string;
 }
 
@@ -49,6 +55,7 @@ export interface AdviseEverySchedule {
   kind: "schedule";
   every: number;
   tools: boolean;
+  stop: boolean;
   context: string;
 }
 
@@ -63,37 +70,44 @@ export type AdviseEveryParseResult =
   | AdviseEveryOff
   | CommandUsage;
 
-/**
- * Parse `/advise` arguments.
- *
- * `--tools` is recognized only in the leading option position. Any other
- * leading `--...` option yields usage rather than being treated as context. All
- * remaining text after an accepted leading token is opaque additional context.
- */
-export function parseAdvise(args: string): AdviseParseResult {
-  const trimmed = args.trim();
-  if (trimmed === "") {
-    return { kind: "advise", tools: false, context: "" };
+/** Parse the leading cycle options and return the remaining context. */
+function parseCycleOptions(
+  args: string,
+): { tools: boolean; stop: boolean; context: string } | null {
+  let remaining = args.trim();
+  let tools = false;
+  let stop = false;
+
+  while (remaining.startsWith("--")) {
+    const match = /^(\S+)(?:\s+|$)/.exec(remaining);
+    const option = match?.[1] as CycleOption | undefined;
+    if (!match || !option || !CYCLE_OPTIONS.includes(option)) return null;
+    if (option === TOOLS_OPTION) {
+      if (tools) return null;
+      tools = true;
+    } else {
+      if (stop) return null;
+      stop = true;
+    }
+    remaining = remaining.slice(match[0].length).trimStart();
   }
 
-  const firstToken = trimmed.split(/\s+/)[0] ?? "";
-  if (firstToken === TOOLS_OPTION) {
-    const context = trimmed.slice(TOOLS_OPTION.length).trim();
-    return { kind: "advise", tools: true, context };
-  }
-  if (firstToken.startsWith("--")) {
-    return { kind: "usage", error: ADVISE_USAGE };
-  }
-  return { kind: "advise", tools: false, context: trimmed };
+  return { tools, stop, context: remaining };
+}
+
+/** Parse `/advise` arguments. */
+export function parseAdvise(args: string): AdviseParseResult {
+  const parsed = parseCycleOptions(args);
+  if (!parsed) return { kind: "usage", error: ADVISE_USAGE };
+  return { kind: "advise", ...parsed };
 }
 
 /**
  * Parse `/advise-every` arguments.
  *
  * The first token is either `off` (with no trailing args) or a positive safe
- * integer. After the interval, `--tools` may appear as an immediate option;
- * remaining text is opaque context. Zero, negatives, decimals, non-numeric
- * values, unsafe integers, and unknown leading options all surface usage.
+ * integer. After the interval, cycle options may appear in either order;
+ * remaining text is opaque context. Options must precede that context.
  */
 export function parseAdviseEvery(args: string): AdviseEveryParseResult {
   const trimmed = args.trim();
@@ -101,11 +115,9 @@ export function parseAdviseEvery(args: string): AdviseEveryParseResult {
     return { kind: "usage", error: ADVISE_EVERY_USAGE };
   }
 
-  const tokens = trimmed.split(/\s+/);
-  const first = tokens[0] ?? "";
-
-  if (first === "off") {
-    if (tokens.length > 1) {
+  const firstToken = trimmed.split(/\s+/)[0] ?? "";
+  if (firstToken === "off") {
+    if (/\S/.test(trimmed.slice(firstToken.length))) {
       return {
         kind: "usage",
         error: "/advise-every off takes no arguments.\n\n" + ADVISE_EVERY_USAGE,
@@ -114,46 +126,38 @@ export function parseAdviseEvery(args: string): AdviseEveryParseResult {
     return { kind: "off" };
   }
 
-  // Interval must be a positive safe integer.
-  if (!/^\d+$/.test(first)) {
+  if (!/^\d+$/.test(firstToken)) {
     return { kind: "usage", error: ADVISE_EVERY_USAGE };
   }
-  const every = Number(first);
-  if (first === "0" || !Number.isSafeInteger(every) || every < 1) {
+  const every = Number(firstToken);
+  if (firstToken === "0" || !Number.isSafeInteger(every) || every < 1) {
     return { kind: "usage", error: ADVISE_EVERY_USAGE };
   }
 
-  const rest = trimmed.slice(first.length).trim();
-  return parseAfterInterval(every, rest);
+  return parseAfterInterval(every, trimmed.slice(firstToken.length));
 }
 
 function parseAfterInterval(
   every: number,
   rest: string,
 ): AdviseEveryParseResult {
-  if (rest === "") {
-    return { kind: "schedule", every, tools: false, context: "" };
-  }
-
-  // `--tools` may occupy the immediate option position.
-  const toolsMatch = /^--tools(?:\s+(.*))?$/s.exec(rest);
-  if (toolsMatch) {
-    const context = (toolsMatch[1] ?? "").trim();
-    return { kind: "schedule", every, tools: true, context };
-  }
-
-  // Any other leading option is unknown.
-  if (rest.startsWith("--")) {
-    return { kind: "usage", error: ADVISE_EVERY_USAGE };
-  }
-
-  return { kind: "schedule", every, tools: false, context: rest };
+  const parsed = parseCycleOptions(rest);
+  if (!parsed) return { kind: "usage", error: ADVISE_EVERY_USAGE };
+  return { kind: "schedule", every, ...parsed };
 }
 
-const TOOLS_COMPLETION: CommandCompletion = {
-  value: TOOLS_OPTION,
-  label: TOOLS_OPTION,
-  description: "Let the reconsidering model investigate with the active tools",
+const OPTION_COMPLETIONS: Record<CycleOption, CommandCompletion> = {
+  [TOOLS_OPTION]: {
+    value: TOOLS_OPTION,
+    label: TOOLS_OPTION,
+    description:
+      "Let the reconsidering model investigate with the active tools",
+  },
+  [STOP_OPTION]: {
+    value: STOP_OPTION,
+    label: STOP_OPTION,
+    description: "Give advice without continuing the current work",
+  },
 };
 
 const OFF_COMPLETION: CommandCompletion = {
@@ -162,47 +166,84 @@ const OFF_COMPLETION: CommandCompletion = {
   description: "Disable the automatic advise schedule",
 };
 
-function matches(prefix: string, candidate: string): boolean {
-  return candidate.startsWith(prefix);
+/**
+ * Complete a leading option chain. Pi replaces the full argument prefix with
+ * the completion value, so each completion preserves all already-entered
+ * options before replacing the current token.
+ */
+function completeCycleOptions(
+  optionInput: string,
+  valuePrefix = "",
+): CommandCompletion[] | null {
+  const trimmedStart = optionInput.trimStart();
+  const leadingWhitespace = optionInput.slice(
+    0,
+    optionInput.length - trimmedStart.length,
+  );
+  const trailingSpace = /\s$/.test(optionInput);
+  const tokens = trimmedStart === "" ? [] : trimmedStart.trim().split(/\s+/);
+  const current = trailingSpace ? "" : (tokens.at(-1) ?? "");
+  const currentIsComplete = CYCLE_OPTIONS.includes(current as CycleOption);
+  const previous = trailingSpace ? tokens : tokens.slice(0, -1);
+  const used = new Set<CycleOption>();
+
+  for (const token of previous) {
+    if (!CYCLE_OPTIONS.includes(token as CycleOption)) return null;
+    const option = token as CycleOption;
+    if (used.has(option)) return null;
+    used.add(option);
+  }
+  if (currentIsComplete) {
+    const option = current as CycleOption;
+    if (used.has(option)) return null;
+    used.add(option);
+  }
+
+  if (current !== "" && !currentIsComplete && !current.startsWith("--")) {
+    return null;
+  }
+  const currentPrefix = currentIsComplete ? "" : current;
+  const matches = CYCLE_OPTIONS.filter(
+    (option) => !used.has(option) && option.startsWith(currentPrefix),
+  );
+  if (matches.length === 0) return null;
+
+  const beforeCurrent = trailingSpace
+    ? optionInput
+    : currentIsComplete
+      ? `${optionInput} `
+      : `${leadingWhitespace}${optionInput.slice(
+          leadingWhitespace.length,
+          optionInput.length - current.length,
+        )}`;
+  return matches.map((option) => ({
+    ...OPTION_COMPLETIONS[option],
+    value: `${valuePrefix}${beforeCurrent}${option}`,
+  }));
 }
 
-/**
- * Completions for `/advise`. Offers `--tools` at the initial argument position
- * and returns `null` otherwise so Pi's normal completion behavior is intact.
- */
+/** Completions for `/advise`, including chained leading cycle options. */
 export function adviseCompletions(prefix: string): CommandCompletion[] | null {
-  if (prefix === "" || matches(prefix, TOOLS_OPTION)) {
-    return [TOOLS_COMPLETION];
-  }
-  return null;
+  return completeCycleOptions(prefix);
 }
 
 /**
  * Completions for `/advise-every`. Offers `off` at the first argument position
- * and `--tools` after a valid interval followed by separating whitespace.
+ * and chained cycle options after a valid interval.
  */
 export function adviseEveryCompletions(
   prefix: string,
 ): CommandCompletion[] | null {
-  // After a valid interval and separating whitespace, complete the option slot.
-  const afterInterval = /^\d+\s+(.*)$/s.exec(prefix);
-  if (afterInterval) {
-    const optionPrefix = afterInterval[1] ?? "";
-    if (optionPrefix === "" || matches(optionPrefix, TOOLS_OPTION)) {
-      return [TOOLS_COMPLETION];
-    }
-    return null;
+  const interval = /^(\d+)(\s+.*)?$/s.exec(prefix);
+  if (interval) {
+    const intervalText = interval[1] ?? "";
+    const optionInput = prefix.slice(intervalText.length);
+    if (!/\s/.test(optionInput)) return null;
+    return completeCycleOptions(optionInput, intervalText);
   }
 
-  // First argument position: offer `off` while the user is not typing a number.
-  if (prefix.startsWith("-")) {
-    return null;
-  }
-  if (/\d/.test(prefix.charAt(0))) {
-    return null;
-  }
-  if (prefix === "" || matches(prefix, "off")) {
-    return [OFF_COMPLETION];
-  }
+  if (prefix.startsWith("-")) return null;
+  if (/\d/.test(prefix.charAt(0))) return null;
+  if (prefix === "" || "off".startsWith(prefix)) return [OFF_COMPLETION];
   return null;
 }

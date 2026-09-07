@@ -19,6 +19,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.9] - 2026-09-07
+
+### Added
+
+- Added `--stop` to `/advise` and `/advise-every` to provide advice without
+  queuing continuation; cycle options can be chained in either order.
+
 ## [0.1.8] - 2026-09-06
 
 ### Changed

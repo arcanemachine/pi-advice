@@ -49,6 +49,7 @@ interface AdviceCycle {
   advisorModel: AdvisorModel;
   thinkingLevel: ThinkingLevel;
   tools: boolean;
+  stop: boolean;
   advisorPrompt: string;
   continuationPrompt: string;
   snapshot: AdviceSnapshot | null;
@@ -174,6 +175,7 @@ export class AdviceController {
 
     const outcome = await this.startCycle({
       tools: parsed.tools,
+      stop: parsed.stop,
       context: parsed.context,
       source: "manual",
     });
@@ -199,11 +201,17 @@ export class AdviceController {
       sessionId: this.deps.getSessionId(),
       every: parsed.every,
       tools: parsed.tools,
+      stop: parsed.stop,
       context: parsed.context,
       count: 0,
     });
     this.deps.notify(
-      this.scheduleEnabledMessage(parsed.every, parsed.tools, parsed.context),
+      this.scheduleEnabledMessage(
+        parsed.every,
+        parsed.tools,
+        parsed.stop,
+        parsed.context,
+      ),
       "info",
     );
   }
@@ -211,16 +219,19 @@ export class AdviceController {
   private scheduleEnabledMessage(
     every: number,
     tools: boolean,
+    stop: boolean,
     context: string,
   ): string {
     const parts = [`Automatic advice every ${every} low-level turn(s)`];
     if (tools) parts.push("with tools");
+    if (stop) parts.push("stopping after advice");
     if (context.trim() !== "") parts.push(`focus: ${context.trim()}`);
     return parts.join(", ") + ".";
   }
 
   private async startCycle(input: {
     tools: boolean;
+    stop: boolean;
     context: string;
     source: CycleSource;
   }): Promise<StartOutcome> {
@@ -266,6 +277,7 @@ export class AdviceController {
       advisorModel: advisor,
       thinkingLevel: config.config.thinkingLevel,
       tools: input.tools,
+      stop: input.stop,
       advisorPrompt: buildAdvisePrompt({ tools: input.tools, context: focus }),
       continuationPrompt: buildContinuationPrompt(),
       snapshot: {
@@ -498,6 +510,12 @@ export class AdviceController {
       return;
     }
 
+    if (cycle.stop) {
+      this.phase = "idle";
+      this.cycle = null;
+      return;
+    }
+
     this.phase = "continuationQueued";
     try {
       this.deps.sendMessage(
@@ -538,6 +556,7 @@ export class AdviceController {
     schedule.count = 0;
     const outcome = await this.startCycle({
       tools: schedule.tools,
+      stop: schedule.stop ?? false,
       context: schedule.context,
       source: "automatic",
     });

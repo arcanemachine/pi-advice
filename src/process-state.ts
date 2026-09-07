@@ -22,6 +22,8 @@ export interface AdviceSchedule {
   every: number;
   /** Whether automatic cycles may use the advisee's active tools. */
   tools: boolean;
+  /** Stop after giving advice instead of queuing continuation. */
+  stop?: boolean;
   /** Optional free-form focus applied to every automatic cycle. */
   context: string;
   /** Low-level advisee turns counted this interval. */
@@ -45,6 +47,7 @@ function isSchedule(value: unknown): value is AdviceSchedule {
     Number.isSafeInteger(s.every) &&
     s.every > 0 &&
     typeof s.tools === "boolean" &&
+    (s.stop === undefined || typeof s.stop === "boolean") &&
     typeof s.context === "string" &&
     typeof s.count === "number" &&
     Number.isSafeInteger(s.count) &&

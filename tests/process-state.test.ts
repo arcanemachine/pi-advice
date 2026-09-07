@@ -137,6 +137,7 @@ describe("process-global schedule state", () => {
       { ...base, every: -1 },
       { ...base, every: 1.5 },
       { ...base, tools: undefined },
+      { ...base, stop: "true" },
       { ...base, context: undefined },
       { ...base, count: -1 },
       { ...base, count: 1.5 },
