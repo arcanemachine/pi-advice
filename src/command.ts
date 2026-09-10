@@ -15,18 +15,28 @@ export interface CommandCompletion {
 
 /** Options that change how a cycle runs. Options must precede free-form context. */
 const TOOLS_OPTION = "--tools";
+const TOOLS_ALIAS = "-t";
 const STOP_OPTION = "--stop";
-const CYCLE_OPTIONS = [TOOLS_OPTION, STOP_OPTION] as const;
+const STOP_ALIAS = "-s";
+const CYCLE_OPTIONS = [
+  TOOLS_ALIAS,
+  TOOLS_OPTION,
+  STOP_ALIAS,
+  STOP_OPTION,
+] as const;
 type CycleOption = (typeof CYCLE_OPTIONS)[number];
+type CycleOptionKind = "tools" | "stop";
 
 /** Representative forms shown for malformed `/advise-every` input. */
 export const ADVISE_EVERY_USAGE = [
   "Usage:",
   "  /advise-every 50",
   "  /advise-every 50 focus on correctness and overlooked risks",
+  "  /advise-every 50 -t",
   "  /advise-every 50 --tools",
+  "  /advise-every 50 -s",
   "  /advise-every 50 --stop",
-  "  /advise-every 50 --tools --stop inspect the relevant implementation first",
+  "  /advise-every 50 -t -s inspect the relevant implementation first",
   "  /advise-every off",
 ].join("\n");
 
@@ -35,9 +45,11 @@ export const ADVISE_USAGE = [
   "Usage:",
   "  /advise",
   "  /advise focus on whether the current approach matches the plan",
+  "  /advise -t",
   "  /advise --tools",
+  "  /advise -s",
   "  /advise --stop",
-  "  /advise --tools --stop inspect the relevant implementation before reconsidering",
+  "  /advise -t -s inspect the relevant implementation before reconsidering",
 ].join("\n");
 
 export interface AdviseCommand {
@@ -78,11 +90,11 @@ function parseCycleOptions(
   let tools = false;
   let stop = false;
 
-  while (remaining.startsWith("--")) {
+  while (remaining.startsWith("-")) {
     const match = /^(\S+)(?:\s+|$)/.exec(remaining);
     const option = match?.[1] as CycleOption | undefined;
     if (!match || !option || !CYCLE_OPTIONS.includes(option)) return null;
-    if (option === TOOLS_OPTION) {
+    if (cycleOptionKind(option) === "tools") {
       if (tools) return null;
       tools = true;
     } else {
@@ -146,7 +158,16 @@ function parseAfterInterval(
   return { kind: "schedule", every, ...parsed };
 }
 
+function cycleOptionKind(option: CycleOption): CycleOptionKind {
+  return option === TOOLS_OPTION || option === TOOLS_ALIAS ? "tools" : "stop";
+}
+
 const OPTION_COMPLETIONS: Record<CycleOption, CommandCompletion> = {
+  [TOOLS_ALIAS]: {
+    value: TOOLS_ALIAS,
+    label: TOOLS_ALIAS,
+    description: "Alias for --tools",
+  },
   [TOOLS_OPTION]: {
     value: TOOLS_OPTION,
     label: TOOLS_OPTION,
@@ -157,6 +178,11 @@ const OPTION_COMPLETIONS: Record<CycleOption, CommandCompletion> = {
     value: STOP_OPTION,
     label: STOP_OPTION,
     description: "Give advice without continuing the current work",
+  },
+  [STOP_ALIAS]: {
+    value: STOP_ALIAS,
+    label: STOP_ALIAS,
+    description: "Alias for --stop",
   },
 };
 
@@ -185,26 +211,29 @@ function completeCycleOptions(
   const current = trailingSpace ? "" : (tokens.at(-1) ?? "");
   const currentIsComplete = CYCLE_OPTIONS.includes(current as CycleOption);
   const previous = trailingSpace ? tokens : tokens.slice(0, -1);
-  const used = new Set<CycleOption>();
+  const used = new Set<CycleOptionKind>();
 
   for (const token of previous) {
     if (!CYCLE_OPTIONS.includes(token as CycleOption)) return null;
     const option = token as CycleOption;
-    if (used.has(option)) return null;
-    used.add(option);
+    const kind = cycleOptionKind(option);
+    if (used.has(kind)) return null;
+    used.add(kind);
   }
   if (currentIsComplete) {
     const option = current as CycleOption;
-    if (used.has(option)) return null;
-    used.add(option);
+    const kind = cycleOptionKind(option);
+    if (used.has(kind)) return null;
+    used.add(kind);
   }
 
-  if (current !== "" && !currentIsComplete && !current.startsWith("--")) {
+  if (current !== "" && !currentIsComplete && !current.startsWith("-")) {
     return null;
   }
   const currentPrefix = currentIsComplete ? "" : current;
   const matches = CYCLE_OPTIONS.filter(
-    (option) => !used.has(option) && option.startsWith(currentPrefix),
+    (option) =>
+      !used.has(cycleOptionKind(option)) && option.startsWith(currentPrefix),
   );
   if (matches.length === 0) return null;
 

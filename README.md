@@ -95,19 +95,22 @@ example with `/login <provider>`.
 ```text
 /advise
 /advise focus on whether the current approach matches the plan
+/advise -t
 /advise --tools
+/advise -s
 /advise --stop
-/advise --tools --stop inspect the relevant implementation before reconsidering
+/advise -t -s inspect the relevant implementation before reconsidering
 ```
 
 `/advise` starts one reconsideration cycle and notifies you when the request is
 queued. When the hidden reconsideration response is actively streaming, Pi's
 working message becomes `Advising...`
 and returns to Pi's default before the restored model continues. The working
-message remains active through an authorized `--tools` investigation, but not
-while a cycle is merely queued behind another turn. Use `--stop` to restore the
-original state after the advice response without queuing the continuation. The
-options may be combined in either order before any trailing focus text.
+message remains active through an authorized `--tools` (or `-t`) investigation,
+but not while a cycle is merely queued behind another turn. Use `--stop` (or
+`-s`) to restore the original state after the advice response without queuing
+the continuation. The options may be combined in either order before any
+trailing focus text.
 
 The reconsideration and continuation instructions are hidden custom messages:
 they do not appear in the normal chat transcript. They do remain in session and
@@ -120,17 +123,19 @@ steering messages are already pending, so the reconsideration cannot run under
 the wrong model. If steering arrives during asynchronous activation, the cycle
 is cancelled and the original state is restored.
 
-Autocomplete offers `--tools` and `--stop` in the leading argument position
-and chains the remaining option after either one.
+Autocomplete offers `-t`, `--tools`, `-s`, and `--stop` in the leading argument
+position and chains the remaining options after any one.
 
 ### `/advise-every`
 
 ```text
 /advise-every 50
 /advise-every 50 focus on correctness and overlooked risks
+/advise-every 50 -t
 /advise-every 50 --tools
+/advise-every 50 -s
 /advise-every 50 --stop
-/advise-every 50 --tools --stop inspect the relevant implementation first
+/advise-every 50 -t -s inspect the relevant implementation first
 /advise-every off
 ```
 
@@ -143,22 +148,22 @@ At the Nth qualifying turn, a cycle begins at the next safe steering boundary.
 If messages are pending at the threshold, the count remains saturated at N and
 reconsideration waits until a later queue-empty qualifying boundary. Pending
 messages before the threshold do not accelerate the counter. Reissuing the
-command replaces the schedule and resets its count. `--stop` keeps the schedule
-running but restores the original state after each advice response without
-queuing continuation. `off` disables future cycles but lets an active cycle
-restore safely.
+command replaces the schedule and resets its count. `--stop` (or `-s`) keeps the
+schedule running but restores the original state after each advice response
+without queuing continuation. `off` disables future cycles but lets an active
+cycle restore safely.
 
-Autocomplete offers `off` initially and chains `--tools` and `--stop` after a
-valid interval followed by whitespace.
+Autocomplete offers `off` initially and chains `-t`, `--tools`, `-s`, and `--stop`
+after a valid interval followed by whitespace.
 
 ## Tools
 
 Tool-free cycles are the default. `pi-advice` temporarily sets the active tool
 list to empty and asks the model to reconsider from conversation context. With
-`--stop`, the advice response is the final turn in the cycle; without it, the
-original model receives a hidden continuation prompt.
+`--stop` (or `-s`), the advice response is the final turn in the cycle; without
+it, the original model receives a hidden continuation prompt.
 
-`--tools` preserves the exact active tool-name set captured from the original
+`--tools` (or `-t`) preserves the exact active tool-name set captured from the original
 model. The prompt permits only minimal investigation and prohibits modifying
 the project, executing the plan, or performing the substantive implementation
 work during reconsideration. That is prompt guidance, not a technical sandbox:
@@ -205,7 +210,7 @@ current response to finish before reloading.
 
 Extensions run with your full system permissions. Install `pi-advice` only from
 a source you trust. A configured reconsideration model receives conversation
-context; with `--tools`, it also receives the active tools.
+context; with `--tools` (or `-t`), it also receives the active tools.
 
 ## Development
 

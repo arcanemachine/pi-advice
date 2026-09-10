@@ -34,12 +34,18 @@ describe("parseAdvise", () => {
     });
   });
 
-  it("accepts --tools with and without context", () => {
+  it("accepts --tools and its -t alias", () => {
     expect(parseAdvise("--tools")).toEqual({
       kind: "advise",
       tools: true,
       stop: false,
       context: "",
+    });
+    expect(parseAdvise("-t inspect first")).toEqual({
+      kind: "advise",
+      tools: true,
+      stop: false,
+      context: "inspect first",
     });
     expect(parseAdvise("--tools inspect first")).toEqual({
       kind: "advise",
@@ -58,8 +64,14 @@ describe("parseAdvise", () => {
     });
   });
 
-  it("accepts chained options in either order", () => {
-    expect(parseAdvise("--tools --stop inspect first")).toEqual({
+  it("accepts --stop and its -s alias", () => {
+    expect(parseAdvise("-s inspect first")).toEqual({
+      kind: "advise",
+      tools: false,
+      stop: true,
+      context: "inspect first",
+    });
+    expect(parseAdvise("--tools -s inspect first")).toEqual({
       kind: "advise",
       tools: true,
       stop: true,
@@ -85,6 +97,14 @@ describe("parseAdvise", () => {
 
   it("rejects duplicate and unknown leading options", () => {
     expect(parseAdvise("--tools --tools")).toEqual({
+      kind: "usage",
+      error: ADVISE_USAGE,
+    });
+    expect(parseAdvise("-s --stop")).toEqual({
+      kind: "usage",
+      error: ADVISE_USAGE,
+    });
+    expect(parseAdvise("-t --tools")).toEqual({
       kind: "usage",
       error: ADVISE_USAGE,
     });
@@ -122,13 +142,20 @@ describe("parseAdviseEvery", () => {
     });
   });
 
-  it("parses interval with --tools and optional context", () => {
+  it("parses interval with --tools and its -t alias", () => {
     expect(parseAdviseEvery("50 --tools")).toEqual({
       kind: "schedule",
       every: 50,
       tools: true,
       stop: false,
       context: "",
+    });
+    expect(parseAdviseEvery("50 -t inspect first")).toEqual({
+      kind: "schedule",
+      every: 50,
+      tools: true,
+      stop: false,
+      context: "inspect first",
     });
     expect(
       parseAdviseEvery("50 --tools inspect the relevant implementation first"),
@@ -141,8 +168,15 @@ describe("parseAdviseEvery", () => {
     });
   });
 
-  it("parses chained options in either order", () => {
-    expect(parseAdviseEvery("50 --tools --stop inspect first")).toEqual({
+  it("accepts --stop and its -s alias", () => {
+    expect(parseAdviseEvery("50 -s inspect first")).toEqual({
+      kind: "schedule",
+      every: 50,
+      tools: false,
+      stop: true,
+      context: "inspect first",
+    });
+    expect(parseAdviseEvery("50 --tools -s inspect first")).toEqual({
       kind: "schedule",
       every: 50,
       tools: true,
@@ -203,9 +237,11 @@ describe("parseAdviseEvery", () => {
 });
 
 describe("adviseCompletions", () => {
-  it("offers both options at the initial position", () => {
+  it("offers all options at the initial position", () => {
     expect(adviseCompletions("")?.map((item) => item.value)).toEqual([
+      "-t",
       "--tools",
+      "-s",
       "--stop",
     ]);
   });
@@ -214,22 +250,37 @@ describe("adviseCompletions", () => {
     expect(adviseCompletions("--t")?.map((item) => item.value)).toEqual([
       "--tools",
     ]);
+    expect(adviseCompletions("-t")?.map((item) => item.value)).toEqual([
+      "-t -s",
+      "-t --stop",
+    ]);
     expect(adviseCompletions("--s")?.map((item) => item.value)).toEqual([
       "--stop",
+    ]);
+    expect(adviseCompletions("-s")?.map((item) => item.value)).toEqual([
+      "-s -t",
+      "-s --tools",
     ]);
   });
 
   it("chains the remaining option with the full prefix", () => {
-    expect(adviseCompletions("--tools ")).toEqual([
-      expect.objectContaining({ value: "--tools --stop", label: "--stop" }),
+    expect(adviseCompletions("--tools ")?.map((item) => item.value)).toEqual([
+      "--tools -s",
+      "--tools --stop",
     ]);
-    expect(adviseCompletions("--tools")).toEqual([
-      expect.objectContaining({ value: "--tools --stop", label: "--stop" }),
+    expect(adviseCompletions("-t ")?.map((item) => item.value)).toEqual([
+      "-t -s",
+      "-t --stop",
+    ]);
+    expect(adviseCompletions("--tools")?.map((item) => item.value)).toEqual([
+      "--tools -s",
+      "--tools --stop",
     ]);
     expect(adviseCompletions("--stop --t")).toEqual([
       expect.objectContaining({ value: "--stop --tools", label: "--tools" }),
     ]);
     expect(adviseCompletions("--tools --stop ")).toBeNull();
+    expect(adviseCompletions("--tools -s ")).toBeNull();
   });
 
   it("returns null for plain context or unrelated option typing", () => {
@@ -249,27 +300,37 @@ describe("adviseEveryCompletions", () => {
     ]);
   });
 
-  it("offers both options after a valid interval and whitespace", () => {
+  it("offers all options after a valid interval and whitespace", () => {
     expect(adviseEveryCompletions("50 ")?.map((item) => item.value)).toEqual([
+      "50 -t",
       "50 --tools",
+      "50 -s",
       "50 --stop",
     ]);
     expect(adviseEveryCompletions("50 --t")?.map((item) => item.value)).toEqual(
       ["50 --tools"],
     );
+    expect(adviseEveryCompletions("50 -t")?.map((item) => item.value)).toEqual([
+      "50 -t -s",
+      "50 -t --stop",
+    ]);
   });
 
   it("chains the remaining option with the full interval prefix", () => {
-    expect(adviseEveryCompletions("50 --tools ")).toEqual([
-      expect.objectContaining({ value: "50 --tools --stop", label: "--stop" }),
-    ]);
-    expect(adviseEveryCompletions("50 --tools")).toEqual([
-      expect.objectContaining({ value: "50 --tools --stop", label: "--stop" }),
-    ]);
+    expect(
+      adviseEveryCompletions("50 --tools ")?.map((item) => item.value),
+    ).toEqual(["50 --tools -s", "50 --tools --stop"]);
+    expect(
+      adviseEveryCompletions("50 --tools")?.map((item) => item.value),
+    ).toEqual(["50 --tools -s", "50 --tools --stop"]);
+    expect(adviseEveryCompletions("50 -t ")?.map((item) => item.value)).toEqual(
+      ["50 -t -s", "50 -t --stop"],
+    );
     expect(adviseEveryCompletions("50 --stop --t")).toEqual([
       expect.objectContaining({ value: "50 --stop --tools", label: "--tools" }),
     ]);
     expect(adviseEveryCompletions("50 --tools --stop ")).toBeNull();
+    expect(adviseEveryCompletions("50 --tools -s ")).toBeNull();
   });
 
   it("returns null while typing the interval number or context", () => {

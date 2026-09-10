@@ -45,7 +45,7 @@ export default function piAdvice(pi: ExtensionAPI): void {
 
   pi.registerCommand("advise", {
     description:
-      "Reconsider current work; --tools enables investigation, --stop skips continuation, trailing text sets focus",
+      "Reconsider current work; -t/--tools enables investigation, -s/--stop skips continuation, trailing text sets focus",
     getArgumentCompletions: adviseCompletions,
     handler: async (args, commandContext: ExtensionCommandContext) => {
       setCtx(commandContext);
@@ -55,7 +55,7 @@ export default function piAdvice(pi: ExtensionAPI): void {
 
   pi.registerCommand("advise-every", {
     description:
-      "Schedule periodic reconsideration; --tools enables investigation, --stop skips continuation, trailing text sets focus, off disables",
+      "Schedule periodic reconsideration; -t/--tools enables investigation, -s/--stop skips continuation, trailing text sets focus, off disables",
     getArgumentCompletions: adviseEveryCompletions,
     handler: async (args, commandContext: ExtensionCommandContext) => {
       setCtx(commandContext);

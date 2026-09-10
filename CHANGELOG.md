@@ -19,6 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Added `-t` as an alias for `--tools` and `-s` as an alias for `--stop` on
+  `/advise` and `/advise-every`.
+
 ## [0.1.9] - 2026-09-07
 
 ### Added
