@@ -24,6 +24,22 @@ describe("buildAdvisePrompt", () => {
     );
   });
 
+  it("allows a concise no-change conclusion", () => {
+    const prompt = buildAdvisePrompt({ tools: false, context: "" });
+    expect(prompt).toContain(
+      "It is valid to find no material issue or useful improvement",
+    );
+    expect(prompt).toContain(
+      "Do not manufacture criticism or recommendations.",
+    );
+    expect(prompt).toContain(
+      "Recommend actions only where a finding warrants one.",
+    );
+    expect(prompt).toContain(
+      "If no change is needed, say so; if no authorized work remains, do not recommend continuing.",
+    );
+  });
+
   it("switches to the tool-enabled rules with --tools", () => {
     const prompt = buildAdvisePrompt({ tools: true, context: "" });
     expect(prompt).toContain(

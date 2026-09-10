@@ -23,12 +23,13 @@ const BASE_REVIEW = [
   "- Mistakes, weak assumptions, omissions, unnecessary work, risks, and better approaches",
   "",
   "Include every materially useful point, but avoid padding, repetition, or unnecessary verbosity. Do not take implementation actions, modify the project, execute the plan, or perform the substantive work during this review turn. Remain grounded in the actual user request and current authorization state; if no implementation or action is authorized, recognize that correctly rather than inventing work.",
+  "It is valid to find no material issue or useful improvement. Say so briefly when that is the case. Do not manufacture criticism or recommendations.",
   "",
   "Finish with a clearly labeled section:",
   "",
   "Recommended next action(s):",
   "",
-  "<one concrete next action for each materially distinct point above; when the user supplied focus, one concrete next action for each point in the focus>",
+  "Recommend actions only where a finding warrants one. Address supplied focus without forcing a recommendation for every focus point. If no change is needed, say so; if no authorized work remains, do not recommend continuing.",
 ].join("\n");
 
 const TOOL_FREE_RULES = [
