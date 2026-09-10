@@ -4,15 +4,23 @@
   <img src="https://raw.githubusercontent.com/arcanemachine/pi-advice/main/logo.jpg" alt="pi-advice logo" width="250" />
 </p>
 
-`pi-advice` is a [Pi](https://pi.dev) extension that lets the assistant pause, reconsider its own current work with a configured model (typically a more powerful model), then continue from that fresh realization.
+A [Pi](https://pi.dev) extension that gives the current work a second look.
+`pi-advice` asks a configured model—often a stronger or simply different
+model—to review Pi's progress, then lets the original model continue with that
+fresh perspective.
 
-This extension may be useful to help get a weaker model unstuck, or to provide additional information from a more powerful model before continuing with a task.
+Use it when Pi is stuck, when you want a deliberate review, or when you want
+periodic check-ins during a long task.
 
 > Like this extension? See [my other Pi extensions](https://github.com/arcanemachine/pi-projects).
 
-The package is named `pi-advice`; the public commands are `/advise` and `/advise-every`.
+## Requirements
 
-## Install
+- Pi 0.82.1 or later
+- An authenticated model provider configured through Pi
+- Node.js 22.19.0 or later for package development
+
+## Installation
 
 From npm:
 
@@ -20,45 +28,31 @@ From npm:
 pi install npm:@arcanemachine/pi-advice
 ```
 
-From GitHub:
+Or install directly from GitHub:
 
 ```bash
 pi install git:github.com/arcanemachine/pi-advice
 ```
 
-Update it with:
+To update an npm installation later:
 
 ```bash
-pi update git:github.com/arcanemachine/pi-advice
+pi update npm:@arcanemachine/pi-advice
 ```
 
-For a temporary trial in the current run:
+For local development from a checkout:
 
 ```bash
-pi -e git:github.com/arcanemachine/pi-advice
-```
-
-For local development:
-
-```bash
-git clone https://github.com/arcanemachine/pi-advice.git
-cd pi-advice
 pi -e ./src/index.ts
 ```
 
-Pi source-loads `src/index.ts`; no compiled artifact is required.
+Pi loads `src/index.ts` directly; a compiled runtime artifact is not required.
 
-## Configuration
+## Quick start
 
-`pi-advice` reads its `pi-advice` namespace from Pi's `settings.json` files.
-Project fields override matching global fields, but only in a trusted project.
-
-| File                          | Scope                    |
-| ----------------------------- | ------------------------ |
-| `~/.pi/agent/settings.json`   | Global                   |
-| `<project>/.pi/settings.json` | Trusted-project override |
-
-Example global configuration:
+Add a `pi-advice` namespace to global
+`~/.pi/agent/settings.json` or to a trusted project's
+`<project>/.pi/settings.json`:
 
 ```json
 {
@@ -70,147 +64,148 @@ Example global configuration:
 }
 ```
 
-A trusted project may override only selected fields:
+Authenticate the provider in Pi, for example:
 
-```json
-{
-  "pi-advice": {
-    "model": "gpt-5.6-terra"
-  }
-}
+```text
+/login openai-codex
 ```
 
-`provider` and `model` must be nonempty strings after merging.
-`thinkingLevel` defaults to `high` and must be one of `off`, `minimal`, `low`,
-`medium`, `high`, `xhigh`, or `max`. Unknown fields, malformed JSON, and invalid
-field types are rejected with a source-specific diagnostic.
+Then ask for a review:
 
-Do not put credentials in `settings.json`. Authenticate models through Pi, for
-example with `/login <provider>`.
+```text
+/advise
+/advise focus on correctness and overlooked risks
+```
+
+The advice appears as a normal assistant response. Pi then continues with the
+original model unless you use `--stop`.
+
+## Configuration
+
+Pi reads the `pi-advice` namespace from its normal `settings.json` files:
+
+| File                          | Scope                    |
+| ----------------------------- | ------------------------ |
+| `~/.pi/agent/settings.json`   | Global settings          |
+| `<project>/.pi/settings.json` | Trusted-project override |
+
+Project settings override matching global fields. Settings from an untrusted
+project are ignored.
+
+| Field           | Required | Description                                |
+| --------------- | -------- | ------------------------------------------ |
+| `provider`      | Yes      | Provider ID for the advisor model          |
+| `model`         | Yes      | Model ID within that provider              |
+| `thinkingLevel` | No       | Advisor thinking level; defaults to `high` |
+
+`thinkingLevel` can be `off`, `minimal`, `low`, `medium`, `high`, `xhigh`, or
+`max`. The merged configuration must provide non-empty `provider` and `model`.
+Unknown fields, malformed JSON, and invalid values are rejected with a
+source-specific diagnostic.
+
+Keep credentials out of `settings.json`; authenticate providers through Pi with
+`/login <provider>`.
 
 ## Commands
 
 ### `/advise`
 
+Start one review of the current work:
+
+```text
+/advise [--tools|-t] [--stop|-s] [focus]
+```
+
+Examples:
+
 ```text
 /advise
 /advise focus on whether the current approach matches the plan
-/advise -t
-/advise --tools
-/advise -s
-/advise --stop
-/advise -t -s inspect the relevant implementation before reconsidering
+/advise --tools inspect the relevant implementation before reconsidering
+/advise -t -s
 ```
 
-`/advise` starts one reconsideration cycle and notifies you when the request is
-queued. When the hidden reconsideration response is actively streaming, Pi's
-working message becomes `Advising...`
-and returns to Pi's default before the restored model continues. The working
-message remains active through an authorized `--tools` (or `-t`) investigation,
-but not while a cycle is merely queued behind another turn. Use `--stop` (or
-`-s`) to restore the original state after the advice response without queuing
-the continuation. The options may be combined in either order before any
-trailing focus text.
+Options must come before the optional focus text. `--tools` and `--stop` can be
+combined in either order.
 
-The reconsideration and continuation instructions are hidden custom messages:
-they do not appear in the normal chat transcript. They do remain in session and
-LLM context, and Pi converts them to LLM-compatible user messages internally.
-The visible response is intended to read as the assistant's own fresh
-realization, followed by normal continuation from that realization.
+- **`--tools` / `-t`** lets the advisor make a minimal investigation with the
+  active tools. Without it, the advisor uses conversation context only.
+- **`--stop` / `-s`** gives the advice without asking the original model to
+  continue. Without it, Pi queues a hidden continuation after the review.
+- **Focus text** tells the advisor what to pay special attention to.
 
-A cycle is rejected while another cycle is active. It is also rejected when
-steering messages are already pending, so the reconsideration cannot run under
-the wrong model. If steering arrives during asynchronous activation, the cycle
-is cancelled and the original state is restored.
-
-Autocomplete offers `-t`, `--tools`, `-s`, and `--stop` in the leading argument
-position and chains the remaining options after any one.
+Pi rejects a manual review while another review or steering message is pending.
+Wait for the current work to settle and try again.
 
 ### `/advise-every`
 
+Schedule reviews during a longer task:
+
 ```text
-/advise-every 50
-/advise-every 50 focus on correctness and overlooked risks
-/advise-every 50 -t
-/advise-every 50 --tools
-/advise-every 50 -s
-/advise-every 50 --stop
-/advise-every 50 -t -s inspect the relevant implementation first
+/advise-every <N> [--tools|-t] [--stop|-s] [focus]
 /advise-every off
 ```
 
-`<N>` is a positive safe integer. The cadence counts low-level original-model
-turns: every assistant response plus its tool calls/results at Pi's `turn_end`.
-It excludes reconsideration turns, queued interstitial turns, and the generated
-continuation turn.
+For example:
 
-At the Nth qualifying turn, a cycle begins at the next safe steering boundary.
-If messages are pending at the threshold, the count remains saturated at N and
-reconsideration waits until a later queue-empty qualifying boundary. Pending
-messages before the threshold do not accelerate the counter. Reissuing the
-command replaces the schedule and resets its count. `--stop` (or `-s`) keeps the
-schedule running but restores the original state after each advice response
-without queuing continuation. `off` disables future cycles but lets an active
-cycle restore safely.
+```text
+/advise-every 50 focus on correctness and overlooked risks
+/advise-every 25 --tools
+/advise-every 10 -s
+/advise-every off
+```
 
-Autocomplete offers `off` initially and chains `-t`, `--tools`, `-s`, and `--stop`
-after a valid interval followed by whitespace.
+`N` is a positive integer. The schedule starts a review after every `N`
+completed turns from the original model, including turns that use tools. Review
+and continuation turns do not count. If other steering messages are pending at
+the threshold, the review waits until the queue is clear. Reissuing the command
+replaces the schedule and resets its count.
 
-## Tools
+`--tools`, `--stop`, and focus text work the same way as they do for `/advise`.
+`off` disables future reviews but lets an active review finish safely. The
+schedule survives an idle `/reload` in the same Pi process, but not a process
+restart or a session change such as `/new`, `/resume`, `/fork`, or `/clone`.
+Pi provides autocomplete for the options and for `off`.
 
-Tool-free cycles are the default. `pi-advice` temporarily sets the active tool
-list to empty and asks the model to reconsider from conversation context. With
-`--stop` (or `-s`), the advice response is the final turn in the cycle; without
-it, the original model receives a hidden continuation prompt.
+## What happens during a review
 
-`--tools` (or `-t`) preserves the exact active tool-name set captured from the original
-model. The prompt permits only minimal investigation and prohibits modifying
-the project, executing the plan, or performing the substantive implementation
-work during reconsideration. That is prompt guidance, not a technical sandbox:
-active tools may still be capable of modification.
+1. Pi saves the active model, thinking level, and tools.
+2. It switches to the configured advisor model and asks it to reconsider the
+   current work.
+3. It restores the original settings before continuing, unless `--stop` was
+   requested.
 
-## Steering requirement
+Pi shows `Advising...` while the review is active. The review and continuation
+instructions are hidden from the normal transcript, so the advice reads as the
+assistant's own fresh realization rather than as a separate handoff.
 
-`pi-advice` supports Pi's default `steeringMode: "one-at-a-time"` only (including
-an unset setting, which defaults to it). `steeringMode: "all"` is unsupported:
-it can batch later user steering with a hidden reconsideration message into one
-provider call, preventing exact model isolation. Pi 0.82.1 does not expose this
-mode through the public extension context, so `pi-advice` cannot detect or
-enforce the setting.
+The advisor may conclude that no material improvement is needed. It should say
+so rather than invent criticism or extra work. With `--tools`, the advisor is
+instructed to investigate only; it should not implement the task during the
+review.
 
-## State restoration and reload
+## Safety and limitations
 
-Before a cycle, the extension snapshots the original model, thinking level, and
-active tool names. It activates the configured reconsideration model before
-queueing its hidden message, because Pi snapshots next-turn state before queued
-messages emit `message_start`. When reconsideration finishes, it restores the
-snapshot before queueing hidden continuation.
-
-If the reconsideration errors, aborts, or produces no usable response, the
-extension restores state and sends no continuation. If exact restoration fails,
-it sends no continuation, disables automatic advice, and asks you to select the
-intended model manually with `/model`.
-
-The `/advise-every` schedule survives an idle `/reload` in the same Pi process
-via a versioned process-global object. It does not survive process restart and
-is cleared on `/new`, `/resume`, `/fork`, or `/clone`. Reload revalidates
-configuration. Pi's existing reload restriction still applies: wait for the
-current response to finish before reloading.
+- `--tools` is prompt guidance, not a sandbox. The active tools may still be
+  capable of changing files or running commands.
+- `pi-advice` supports Pi's default `steeringMode: "one-at-a-time"`. The
+  `"all"` steering mode is not supported.
+- If the advisor fails, is cancelled, or produces no usable response, Pi
+  restores the original state and does not continue.
+- If Pi cannot restore the original model or settings, it does not continue,
+  disables automatic advice, and tells you to select the intended model with
+  `/model`.
+- Extensions run with your full system permissions. Install `pi-advice` only
+  from a source you trust.
 
 ## Troubleshooting
 
-- **Advisor model not found**: check the configured provider/model with `/model`
+- **Advisor model not found:** check the configured provider/model with `/model`
   or `pi --list-models`.
-- **No API key configured**: authenticate using `/login <provider>`.
-- **Configuration invalid**: correct the named settings namespace/field, then use `/reload`.
-- **Failed to restore original state**: select the intended model manually with
-  `/model`; automatic advice has been disabled for safety.
-
-## Security
-
-Extensions run with your full system permissions. Install `pi-advice` only from
-a source you trust. A configured reconsideration model receives conversation
-context; with `--tools` (or `-t`), it also receives the active tools.
+- **No API key configured:** run `/login <provider>`.
+- **Configuration invalid:** fix the named settings field, then use `/reload`.
+- **Original state could not be restored:** select the intended model manually
+  with `/model`; automatic advice is disabled for safety.
 
 ## Development
 
@@ -220,11 +215,11 @@ npm run format:check
 npm run typecheck
 npm run test
 npm run build
-npm run format
+npm pack --dry-run
 ```
 
 Tests use a runtime-faithful fake Pi harness and make no model requests. Before
-release, also verify the user-facing behavior in a running Pi session.
+release, verify the user-facing behavior in a running Pi session.
 
 ## License
 

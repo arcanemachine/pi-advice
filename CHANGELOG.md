@@ -19,6 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Reorganized the README around installation, quick start, commands, and
+  troubleshooting.
+
 ## [0.1.11] - 2026-09-10
 
 ### Changed
