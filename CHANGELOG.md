@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.11] - 2026-09-10
+
 ### Changed
 
 - Clarified that reconsideration may conclude no material improvement is needed
