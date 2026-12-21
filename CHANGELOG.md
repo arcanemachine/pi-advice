@@ -19,6 +19,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Tool-free reconsideration now hides tools only for the review request instead
+  of changing the session's persisted active tool set. This prevents tools from
+  being lost after aborted reviews, reloads, or tree navigation. Active
+  model/thinking state is also restored on reload shutdown while the automatic
+  advice schedule is preserved.
+
 ## [0.1.12] - 2026-09-10
 
 ### Changed

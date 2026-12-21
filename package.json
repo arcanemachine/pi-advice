@@ -59,6 +59,7 @@
     }
   },
   "devDependencies": {
+    "@earendil-works/pi-ai": "1.10.0",
     "@earendil-works/pi-coding-agent": "1.10.0",
     "@types/node": "^25.3.3",
     "prettier": "^3.8.3",

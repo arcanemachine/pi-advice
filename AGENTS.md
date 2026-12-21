@@ -32,14 +32,21 @@ Verify user-facing changes against a running Pi session before release.
 - The cycle is an explicit phase machine in `src/advice-controller.ts`. Pi
   snapshots next-turn model/thinking/tools after awaited `turn_end` handlers and
   before queued steering messages emit `message_start`. Activate the review
-  model before queuing its prompt; restore original state in the review model's
-  final `turn_end` before queuing continuation.
+  model before queuing its prompt; restore original model/thinking state in the
+  review model's final `turn_end` before queuing continuation.
+- Tool-free review hides tools only for the review request through a transient
+  `context_with_system` tool-removal patch plus a `tool_call` guard. Never use
+  `setActiveTools()` to hide review tools: Pi records tool changes in the
+  session transcript, so aborted reviews, reloads, or tree navigation can
+  permanently drop the user's active tools.
 - Support Pi's default `one-at-a-time` steering mode only. The public extension
   context does not expose the setting. Manual `/advise` rejects pending
   steering; an automatic threshold defers after the count reaches its interval.
 - The `/advise-every` schedule survives idle `/reload` only through the
   versioned `globalThis[Symbol.for("pi-advice.schedule.v1")]` object. It never
-  uses session entries, files, environment variables, or command arguments.
+  uses session entries, files, environment variables, or command arguments. An
+  active cycle restores its saved model/thinking state on reload shutdown while
+  preserving the schedule.
 - The reconsidering model may investigate only with `--tools`; it must not
   implement during reconsideration. Restoration failure must never queue a
   continuation.

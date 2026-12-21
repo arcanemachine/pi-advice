@@ -42,7 +42,6 @@ export type Phase =
 interface AdviceSnapshot {
   model: AdvisorModel;
   thinking: ThinkingLevel;
-  tools: string[];
 }
 
 interface AdviceCycle {
@@ -74,11 +73,9 @@ export interface AdviceDeps {
 
   getAdviseeModel(): AdvisorModel | undefined;
   getThinking(): ThinkingLevel;
-  getActiveTools(): string[];
 
   setModel(model: AdvisorModel): Promise<boolean>;
   setThinking(level: ThinkingLevel): void;
-  setActiveTools(names: string[]): void;
 
   sendMessage(message: HiddenMessage, options: HiddenMessageOptions): void;
 
@@ -283,7 +280,6 @@ export class AdviceController {
       snapshot: {
         model: originalModel,
         thinking: this.deps.getThinking(),
-        tools: this.deps.getActiveTools(),
       },
     };
     this.phase = "adviceQueued";
@@ -351,7 +347,6 @@ export class AdviceController {
       }
 
       this.deps.setThinking(cycle.thinkingLevel);
-      this.deps.setActiveTools(cycle.tools ? cycle.snapshot.tools : []);
       return true;
     } catch (error) {
       const restored = await this.restoreAdvisee();
@@ -366,7 +361,7 @@ export class AdviceController {
     }
   }
 
-  /** Restore the exact model, thinking level, and active tool names once. */
+  /** Restore the exact model and thinking level once. */
   private async restoreAdvisee(): Promise<boolean> {
     const cycle = this.cycle;
     if (!cycle?.snapshot) return true;
@@ -374,7 +369,6 @@ export class AdviceController {
     const snapshot = cycle.snapshot;
     let modelRestored = false;
     let thinkingRestored = true;
-    let toolsRestored = true;
 
     try {
       const ok = await this.deps.setModel(snapshot.model);
@@ -389,14 +383,9 @@ export class AdviceController {
     } catch {
       thinkingRestored = false;
     }
-    try {
-      this.deps.setActiveTools(snapshot.tools);
-    } catch {
-      toolsRestored = false;
-    }
 
     cycle.snapshot = null;
-    const restored = modelRestored && thinkingRestored && toolsRestored;
+    const restored = modelRestored && thinkingRestored;
     if (!restored) {
       clearSchedule();
       const label = `${snapshot.model.provider}/${snapshot.model.id}`;
@@ -597,9 +586,8 @@ export class AdviceController {
 
   async onSessionShutdown(event: SessionShutdownEvent): Promise<void> {
     this.clearAdvisorWorking();
-    if (event.reason === "reload") return;
+    if (event.reason !== "reload") clearSchedule();
 
-    clearSchedule();
     if (this.cycle?.snapshot) {
       try {
         await this.restoreAdvisee();
@@ -609,6 +597,13 @@ export class AdviceController {
     }
     this.phase = "idle";
     this.cycle = null;
+  }
+
+  /** Whether the current review turn must hide tools for this request only. */
+  isToolFreeReviewActive(): boolean {
+    return (
+      this.phase === "advisorActive" && this.cycle !== null && !this.cycle.tools
+    );
   }
 
   getPhase(): Phase {

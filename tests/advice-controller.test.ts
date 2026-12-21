@@ -42,9 +42,8 @@ class RuntimeHarness {
   live = {
     model: ADVISEE as AdvisorModel,
     thinking: "medium" as ThinkingLevel,
-    tools: ["read", "bash", "edit", "write"],
   };
-  loop = { ...this.live, tools: [...this.live.tools] };
+  loop = { ...this.live };
   idle = true;
   userPending = 0;
   customQueue: HiddenMessage[] = [];
@@ -67,7 +66,6 @@ class RuntimeHarness {
   sent: SentMessage[] = [];
   setModelCalls: AdvisorModel[] = [];
   thinkingSet: ThinkingLevel[] = [];
-  toolsSet: string[][] = [];
   notifies: { message: string; level: NotifyLevel }[] = [];
   workingMessages: Array<string | undefined> = [];
   controller!: AdviceController;
@@ -77,9 +75,8 @@ class RuntimeHarness {
     this.live = {
       model: ADVISEE,
       thinking: "medium",
-      tools: ["read", "bash", "edit", "write"],
     };
-    this.loop = { ...this.live, tools: [...this.live.tools] };
+    this.loop = { ...this.live };
     this.idle = true;
     this.userPending = 0;
     this.customQueue = [];
@@ -100,7 +97,6 @@ class RuntimeHarness {
     this.sent = [];
     this.setModelCalls = [];
     this.thinkingSet = [];
-    this.toolsSet = [];
     this.notifies = [];
     this.workingMessages = [];
     this.controller = new AdviceController(this.deps);
@@ -113,7 +109,6 @@ class RuntimeHarness {
       hasAuth: () => this.hasAuthFlag,
       getAdviseeModel: () => this.live.model,
       getThinking: () => this.live.thinking,
-      getActiveTools: () => [...this.live.tools],
       setModel: async (model) => {
         this.setModelCalls.push(model);
         const behavior =
@@ -131,10 +126,6 @@ class RuntimeHarness {
         this.live.thinking = level;
         this.thinkingSet.push(level);
       },
-      setActiveTools: (names) => {
-        this.live.tools = [...names];
-        this.toolsSet.push([...names]);
-      },
       sendMessage: (message, options) => {
         this.sent.push({ message, options });
         this.customQueue.push(message);
@@ -142,7 +133,6 @@ class RuntimeHarness {
           this.loop = {
             model: this.live.model,
             thinking: this.live.thinking,
-            tools: [...this.live.tools],
           };
           this.idle = false;
         }
@@ -183,7 +173,6 @@ class RuntimeHarness {
     this.loop = {
       model: this.live.model,
       thinking: this.live.thinking,
-      tools: [...this.live.tools],
     };
   }
 
@@ -254,13 +243,12 @@ beforeEach(() => resetProcessState());
 describe("manual /advise", () => {
   it("runs an idle tool-free cycle with hidden messages and working indicator", async () => {
     const harness = setup();
-    harness.live.tools = ["read", "bash"];
 
     await harness.controller.handleAdvise("");
 
     expect(harness.setModelCalls).toEqual([ADVISOR]);
     expect(harness.thinkingSet).toEqual(["high"]);
-    expect(harness.toolsSet).toEqual([[]]);
+    expect(harness.controller.isToolFreeReviewActive()).toBe(true);
     expect(harness.phase()).toBe("advisorActive");
     expect(harness.loop.model).toBe(ADVISOR);
     expect(harness.workingMessages).toEqual([]);
@@ -288,7 +276,7 @@ describe("manual /advise", () => {
     ]);
     expect(harness.setModelCalls).toEqual([ADVISOR, ADVISEE]);
     expect(harness.thinkingSet).toEqual(["high", "medium"]);
-    expect(harness.toolsSet).toEqual([[], ["read", "bash"]]);
+    expect(harness.controller.isToolFreeReviewActive()).toBe(false);
     expect(harness.phase()).toBe("continuationQueued");
     expect(harness.sent[1]).toEqual({
       message: {
@@ -321,10 +309,10 @@ describe("manual /advise", () => {
     );
   });
 
-  it("preserves the exact active tools only with --tools", async () => {
+  it("leaves tools visible only with --tools", async () => {
     const harness = setup();
     await harness.controller.handleAdvise("--tools inspect src");
-    expect(harness.toolsSet[0]).toEqual(["read", "bash", "edit", "write"]);
+    expect(harness.controller.isToolFreeReviewActive()).toBe(false);
     expect(harness.sent[0]?.message.content).toContain(
       "minimum reasonable number of tool calls",
     );
@@ -405,7 +393,7 @@ describe("streaming and snapshot boundary", () => {
   it("activates before queueing while the frozen tail turn remains original", async () => {
     const harness = setup();
     harness.idle = false;
-    harness.loop = { ...harness.live, tools: [...harness.live.tools] };
+    harness.loop = { ...harness.live };
 
     await harness.controller.handleAdvise("");
     expect(harness.phase()).toBe("adviceQueued");
@@ -417,12 +405,15 @@ describe("streaming and snapshot boundary", () => {
     expect(harness.loop.model).toBe(ADVISOR);
     expect(harness.workingMessages).toEqual([]);
 
+    expect(harness.controller.isToolFreeReviewActive()).toBe(false);
     await harness.deliverNext();
     expect(harness.phase()).toBe("advisorActive");
+    expect(harness.controller.isToolFreeReviewActive()).toBe(true);
     expect(harness.workingMessages).toEqual([ADVISOR_WORKING_MESSAGE]);
     await harness.runTurn({ stopReason: "stop", text: "realization" });
     expect(harness.loop.model).toBe(ADVISEE);
     expect(harness.phase()).toBe("continuationQueued");
+    expect(harness.controller.isToolFreeReviewActive()).toBe(false);
   });
 
   it("clears a queued cycle when the active turn is aborted before review starts", async () => {
@@ -500,7 +491,6 @@ describe("activation and restoration failures", () => {
     await harness.controller.handleAdvise("");
     expect(harness.sent).toEqual([]);
     expect(harness.thinkingSet).toEqual([]);
-    expect(harness.toolsSet).toEqual([]);
     expect(harness.phase()).toBe("idle");
   });
 
@@ -825,7 +815,7 @@ describe("FIFO continuation and lifecycle", () => {
     expect(harness.phase()).toBe("idle");
   });
 
-  it("clears the working message on reload shutdown while preserving schedule", async () => {
+  it("restores active state and preserves schedule on reload shutdown", async () => {
     const harness = setup();
     harness.controller.handleAdviseEvery("3");
     await harness.controller.handleAdvise("");
@@ -839,5 +829,8 @@ describe("FIFO continuation and lifecycle", () => {
       undefined,
     ]);
     expect(harness.controller.currentSchedule()?.every).toBe(3);
+    expect(harness.live.model).toBe(ADVISEE);
+    expect(harness.live.thinking).toBe("medium");
+    expect(harness.phase()).toBe("idle");
   });
 });

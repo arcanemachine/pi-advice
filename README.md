@@ -16,7 +16,7 @@ periodic check-ins during a long task.
 
 ## Requirements
 
-- Pi 0.82.1 or later
+- Pi 0.87.0 or later
 - An authenticated model provider configured through Pi
 - Node.js 22.19.0 or later for package development
 
@@ -169,9 +169,10 @@ Pi provides autocomplete for the options and for `off`.
 
 ## What happens during a review
 
-1. Pi saves the active model, thinking level, and tools.
+1. Pi saves the active model and thinking level.
 2. It switches to the configured advisor model and asks it to reconsider the
-   current work.
+   current work. For tool-free reviews, tools are hidden only from that review
+   request; the session's active tool set is never changed.
 3. It restores the original settings before continuing, unless `--stop` was
    requested.
 
