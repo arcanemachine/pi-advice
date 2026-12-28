@@ -21,7 +21,9 @@ describe("buildAdvisePrompt", () => {
     expect(prompt).toContain("Finding no material issue is valid");
     expect(prompt).toContain("without inventing criticism");
     expect(prompt).toContain("Only recommend actions backed by a finding");
-    expect(prompt).toContain("if no authorized work remains, do not recommend continuing");
+    expect(prompt).toContain(
+      "if no authorized work remains, do not recommend continuing",
+    );
   });
 
   it("switches to the tool-enabled rules with --tools", () => {
