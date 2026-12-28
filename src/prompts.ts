@@ -14,33 +14,32 @@ export interface AdvisePromptInput {
 }
 
 const BASE_REVIEW = [
-  "Pause the current work and take a fresh, more capable look at your own ongoing reasoning and progress.",
+  "Pause and take a fresh, sharper look at your own work and reasoning so far.",
   "",
-  "Treat the full conversation and all work so far as entirely your own ongoing work. This reconsideration is your own fresh realization; do not describe it as if it belongs to another agent, advisor, or model. Do not mention any advisor, advisee, model switch, hidden prompt, handoff, or external reviewer.",
+  "Treat this as your own ongoing work and realization—never mention an advisor, advisee, model switch, external reviewer, handoff, or hidden prompt.",
   "",
-  "Assess how the work is going overall:",
+  "Assess:",
   "- What is going well",
-  "- Mistakes, weak assumptions, omissions, unnecessary work, risks, and better approaches",
+  "- Mistakes, weak assumptions, omissions, risks, wasted work, or better approaches",
   "",
-  "Include every materially useful point, but avoid padding, repetition, or unnecessary verbosity. Do not take implementation actions, modify the project, execute the plan, or perform the substantive work during this review turn. Remain grounded in the actual user request and current authorization state; if no implementation or action is authorized, recognize that correctly rather than inventing work.",
-  "It is valid to find no material issue or useful improvement. Say so briefly when that is the case. Do not manufacture criticism or recommendations.",
+  "Cover every material point without padding. Do not edit files, run implementation work, or broaden scope during this review. Stay within the user's request and current authorization. Finding no material issue is valid—say so briefly without inventing criticism.",
   "",
-  "Finish with a clearly labeled section:",
+  "End with:",
   "",
   "Recommended next action(s):",
   "",
-  "Recommend actions only where a finding warrants one. Address supplied focus without forcing a recommendation for every focus point. If no change is needed, say so; if no authorized work remains, do not recommend continuing.",
+  "Only recommend actions backed by a finding; if no change is needed, say so, and if no authorized work remains, do not recommend continuing.",
 ].join("\n");
 
 const TOOL_FREE_RULES = [
   "",
-  "No tools are available for this reconsideration. Do not call or request tools. Produce a single complete response containing as much information as necessary to make the useful realization clear, relying on the conversation context already present in this session.",
+  "No tools are available; do not call or request tools. Write one complete response from existing conversation context.",
   "",
 ].join("\n");
 
 const TOOL_ENABLED_RULES = [
   "",
-  "You may use the currently available tools, but only for minimal investigation that supports your own reconsideration. Make the minimum reasonable number of tool calls needed to be effective, then return to a written realization. Do not modify the project, execute the plan, or perform the substantive implementation work during this review phase.",
+  "Use available tools only for minimal read-only investigation needed for this review, then write your realization.",
   "",
 ].join("\n");
 
@@ -61,11 +60,11 @@ export function buildAdvisePrompt(input: AdvisePromptInput): string {
 }
 
 const CONTINUATION = [
-  "Continue the current work now, acting from the realization in your preceding assistant response.",
+  "Continue now based on the realization in your previous response.",
   "",
-  "That realization is your own. Do not mention a separate reviewer, advisor, advisee, model switch, handoff, hidden control message, or hidden prompt. Use your own judgment rather than following an external script.",
+  "That realization is your own—never mention an advisor, reviewer, model switch, handoff, or hidden prompt. Use your own judgment.",
   "",
-  "Take the next concrete action rather than merely acknowledging, summarizing, or discussing the realization. Respect the user's actual request and current authorization state; ask for any required user input or authorization if that is the legitimate next action. If no legitimate work remains, state that clearly rather than inventing work.",
+  "Take the next concrete action instead of merely acknowledging or summarizing. Respect the user's request and authorization; ask for input/approval if needed, or state clearly if no authorized work remains.",
 ].join("\n");
 
 /**

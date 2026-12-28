@@ -314,7 +314,7 @@ describe("manual /advise", () => {
     await harness.controller.handleAdvise("--tools inspect src");
     expect(harness.controller.isToolFreeReviewActive()).toBe(false);
     expect(harness.sent[0]?.message.content).toContain(
-      "minimum reasonable number of tool calls",
+      "minimal read-only investigation",
     );
   });
 

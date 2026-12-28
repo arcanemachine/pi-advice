@@ -217,14 +217,16 @@ describe("live advice runtime", () => {
         lastRole: "user",
       });
       expect(requests[1]?.lastText).toContain(
-        "Pause the current work and take a fresh",
+        "Pause and take a fresh, sharper look",
       );
       expect(requests[2]).toMatchObject({
         model: "advisee",
         tools: ["read"],
         lastRole: "user",
       });
-      expect(requests[2]?.lastText).toContain("Continue the current work now");
+      expect(requests[2]?.lastText).toContain(
+        "Continue now based on the realization",
+      );
 
       await runtime.session.prompt("next");
       await runtime.session.waitForIdle();
